@@ -117,7 +117,8 @@ ESP32_QEMU=/path/to/qemu/bin/qemu-system-xtensa uv run pytest -m esp32_qemu
 ```
 
 QEMU comes from the release the CI job pins (`QEMU_URL`); its binary needs
-`libslirp0` (`apt-get install -y libslirp0`). Boot to the first test is a few
+`libslirp0`, `libsdl2-2.0-0`, `libpixman-1-0` and `libgcrypt20`, the same
+packages the job installs. Boot to the first test is a few
 seconds.
 
 Everything else about the firmware is covered by `host_status_json_test.cpp` and

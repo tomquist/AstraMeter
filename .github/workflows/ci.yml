@@ -222,10 +222,15 @@ jobs:
 
       - name: Install Espressif QEMU
         run: |
-          sudo apt-get install -y -q libslirp0
+          sudo apt-get update -q
+          sudo apt-get install -y -q libslirp0 libsdl2-2.0-0 libpixman-1-0 libgcrypt20
           curl -sSfL -o "$RUNNER_TEMP/qemu.tar.xz" "$QEMU_URL"
           echo "$QEMU_SHA256  $RUNNER_TEMP/qemu.tar.xz" | sha256sum -c -
           tar -xf "$RUNNER_TEMP/qemu.tar.xz" -C "$RUNNER_TEMP"
+          # Fail here, naming the library, rather than as six test errors.
+          if ldd "$RUNNER_TEMP/qemu/bin/qemu-system-xtensa" | grep "not found"; then
+            exit 1
+          fi
           echo "ESP32_QEMU=$RUNNER_TEMP/qemu/bin/qemu-system-xtensa" >> "$GITHUB_ENV"
 
       - name: Build the QEMU firmware
