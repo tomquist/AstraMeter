@@ -1,13 +1,16 @@
+import asyncio
 import struct
 from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pymodbus.client import AsyncModbusTcpClient
 from pymodbus.datastore import (
     ModbusSequentialDataBlock,
     ModbusServerContext,
     ModbusSlaveContext,
 )
+from pymodbus.exceptions import ModbusIOException
 from pymodbus.server import ModbusTcpServer, ModbusUdpServer
 
 from astrameter.powermeter import ModbusPowermeter
@@ -245,6 +248,49 @@ async def test_e2e_input_registers(modbus_server: int) -> None:
         assert result == [750.0]
     finally:
         await pm.stop()
+
+
+async def test_e2e_tcp_recovers_after_a_read_timeout() -> None:
+    reconnected = asyncio.Event()
+    connections = 0
+
+    async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        nonlocal connections
+        connections += 1
+        silent = connections == 1
+        if not silent:
+            reconnected.set()
+        try:
+            # One request: MBAP header (7 bytes), function, address and count.
+            request = await reader.readexactly(12)
+            if not silent:
+                # Echo the transaction, protocol and unit; return register 500.
+                writer.write(request[:4] + b"\x00\x05" + request[6:8] + b"\x02\x01\xf4")
+                await writer.drain()
+            await reader.read()  # Keep the socket open until the client closes it.
+        except asyncio.IncompleteReadError:
+            pass
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async with await asyncio.start_server(serve, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        client = AsyncModbusTcpClient(
+            "127.0.0.1", port=port, retries=0, timeout=0.25, reconnect_delay=0.01
+        )
+        pm = ModbusPowermeter("127.0.0.1", port, 1, 0, 1)
+        with patch(
+            "astrameter.powermeter.modbus.AsyncModbusTcpClient", return_value=client
+        ):
+            await pm.start()
+        try:
+            with pytest.raises(ModbusIOException):
+                await pm.get_powermeter_watts()
+            await asyncio.wait_for(reconnected.wait(), timeout=5)
+            assert await pm.get_powermeter_watts() == [500.0]
+        finally:
+            await pm.stop()
 
 
 @pytest.fixture

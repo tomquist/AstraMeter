@@ -375,7 +375,7 @@ requires-dist = [
     { name = "configupdater", specifier = ">=3.2" },
     { name = "jsonpath-ng" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.13.0" },
-    { name = "pymodbus", specifier = "==3.6.5" },
+    { name = "pymodbus", specifier = "==3.6.6" },
     { name = "pyserial-asyncio-fast" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23.0" },
@@ -1589,11 +1589,11 @@ wheels = [
 
 [[package]]
 name = "pymodbus"
-version = "3.6.5"
+version = "3.6.6"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e3/af/db9cdf1f8d877531af1b309e6e10b2e62c8c6449a27d25ea1f81588fc4cc/pymodbus-3.6.5.tar.gz", hash = "sha256:df51ddd790101640418ee740665c611a07bb11eca61610f2aa398db39426dc16", size = 190920, upload-time = "2024-03-03T13:01:13.407Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5a/43/fb1cc9e0da7b984274565982ac94b422401e973bb06ecf566409ae7c16f7/pymodbus-3.6.6.tar.gz", hash = "sha256:c4d556a0954d00a9e1c8f1d0de03f41c4800336e6d785e820f2917eeb4ee7736", size = 191586, upload-time = "2024-03-08T09:37:42.946Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/80/52/12833673a712b8b2677aeab1550915b3a017a29c6f144ee132aefc9a043f/pymodbus-3.6.5-py3-none-any.whl", hash = "sha256:2a5398111c6526401a405bc467c0a5a81b1945f53e21f10d451aa75d4946a64c", size = 185093, upload-time = "2024-03-03T13:01:09.928Z" },
+    { url = "https://files.pythonhosted.org/packages/89/1c/d85c34ffd281301b2bc22244b74c5a80030637877481a6fac95d88e541b5/pymodbus-3.6.6-py3-none-any.whl", hash = "sha256:5fb0d5c9b0c76535c4d0d86908d76f16e9475b66fdf74110949e5185386c9c7d", size = 185421, upload-time = "2024-03-08T09:37:40.44Z" },
 ]
 
 [[package]]
