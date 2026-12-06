@@ -81,6 +81,11 @@ class DashboardComponent : public Component, public AsyncWebHandler {
   bool canHandle(AsyncWebServerRequest *request) const override;
   // NOLINTNEXTLINE(readability-identifier-naming)
   void handleRequest(AsyncWebServerRequest *request) override;
+  /// The body of a non-form POST, where the server reads it for us (ESPHome
+  /// 2026.7 and later). See handle_control_ for the older arrangement.
+  // NOLINTNEXTLINE(readability-identifier-naming)
+  void handleBody(AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index,
+                  size_t total) override;
 
  protected:
   /// One validated control waiting for the main loop to apply it.
@@ -112,6 +117,9 @@ class DashboardComponent : public Component, public AsyncWebHandler {
   std::string log_level_;
   bool controls_{false};
   std::vector<std::string> allowed_hosts_;
+  /// The POST body handleBody was given, for the handleRequest that follows
+  /// it. httpd task only — it serves one request at a time.
+  std::string body_;
 
   // Handover between the httpd task and the main loop. `document_` and the
   // write slot are only ever touched under `lock_`; `refresh_requested_` is a

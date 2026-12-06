@@ -223,6 +223,16 @@ void DashboardComponent::handleRequest(AsyncWebServerRequest *request) {
   this->handle_page_(request);
 }
 
+void DashboardComponent::handleBody(AsyncWebServerRequest *request, uint8_t *data, size_t len,
+                                    size_t index, size_t total) {
+  // Runs for every POST canHandle() claims, before any of handleRequest's
+  // checks, so it keeps no more than a control could be: a longer body is
+  // refused there by its Content-Length, and never needed storing.
+  if (index == 0) this->body_.clear();
+  if (total > MAX_CONTROL_BODY || this->body_.size() + len > MAX_CONTROL_BODY) return;
+  this->body_.append(reinterpret_cast<const char *>(data), len);
+}
+
 void DashboardComponent::handle_page_(AsyncWebServerRequest *request) {
   auto *response =
       request->beginResponse(200, "text/html", DASHBOARD_HTML_GZ, sizeof(DASHBOARD_HTML_GZ));
@@ -293,28 +303,35 @@ void DashboardComponent::handle_control_(AsyncWebServerRequest *request, bool de
     return;
   }
 
-  // Read the body ourselves. The ESP-IDF shim only parses form-encoded POSTs
-  // into request params, and logs an "unsupported content type" warning for
-  // anything else — but it leaves the body unread on the socket, so the JSON
-  // the page sends is still here for us. Reading it keeps ONE wire format
-  // across both backends instead of a second encoding just for the firmware.
-  // It also means the check above is what keeps this recv honest: for a form
-  // body the shim has already drained the socket, and we would find nothing.
+  // The body reaches us one of two ways, depending on the ESPHome release.
+  // Since 2026.7 the ESP-IDF shim reads a non-form POST off the socket itself
+  // and hands it over through handleBody() before calling handleRequest();
+  // reading the socket again then finds nothing and times out. Before that it
+  // left the body unread (logging an "unsupported content type" warning), and
+  // it is still on the socket for us. Either way the page sends ONE wire
+  // format to both backends instead of a second encoding just for the
+  // firmware — and the check above is what keeps the recv honest: for a form
+  // body every release has already drained the socket.
   httpd_req_t *raw = *request;
   const size_t length = raw->content_len;
+  // Taken unconditionally, so nothing a request delivered outlives it.
+  std::string body = std::move(this->body_);
+  this->body_.clear();
   if (length == 0 || length > MAX_CONTROL_BODY) {
     send_json(request, 400, "{\"error\":\"Invalid request: bad body length\"}");
     return;
   }
-  std::string body(length, '\0');
-  size_t got = 0;
-  while (got < length) {
-    const int chunk = httpd_req_recv(raw, &body[got], length - got);
-    if (chunk <= 0) {
-      send_json(request, 400, "{\"error\":\"Invalid request: body not received\"}");
-      return;
+  if (body.size() != length) {
+    body.assign(length, '\0');
+    size_t got = 0;
+    while (got < length) {
+      const int chunk = httpd_req_recv(raw, &body[got], length - got);
+      if (chunk <= 0) {
+        send_json(request, 400, "{\"error\":\"Invalid request: body not received\"}");
+        return;
+      }
+      got += static_cast<size_t>(chunk);
     }
-    got += static_cast<size_t>(chunk);
   }
 
   DashboardComponent::PendingWrite write;
