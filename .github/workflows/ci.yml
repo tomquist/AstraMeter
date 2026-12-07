@@ -176,6 +176,69 @@ jobs:
           tests/components/ct002/test_codegen.py
           tests/components/tibber_pulse/test_tibber_pulse_codegen.py
 
+  # The ESP32 dashboard's HTTP layer, which the host binary cannot build (no
+  # web server for `host`) and the compile matrix never runs. The firmware
+  # boots in Espressif's QEMU on its emulated Ethernet card and pytest talks to
+  # ESPHome's real web server. #787 compiled everywhere and broke every
+  # control at runtime when ESPHome changed how it hands over a POST body.
+  #
+  # Two ESPHome releases, one on each side of that change: `latest` catches
+  # the next such change as soon as it ships; 2026.6.0 is the last release
+  # that leaves the body on the socket, the fallback dashboard.cpp keeps for
+  # it. Drop that entry once the component no longer builds there.
+  ct002-esp32-qemu:
+    needs: [ lint ]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        esphome: [ latest, 2026.6.0 ]
+    env:
+      QEMU_URL: https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20250817/qemu-xtensa-softmmu-esp_develop_9.2.2_20250817-x86_64-linux-gnu.tar.xz
+      QEMU_SHA256: 588bfaccd0f929650655d10a580f020c6ba9c131712d8fa519280081b8d126eb
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies (astrameter + esphome)
+        run: |
+          uv sync --frozen --extra dev
+          if [ "${{ matrix.esphome }}" = latest ]; then
+            uv tool install esphome
+          else
+            uv tool install "esphome==${{ matrix.esphome }}"
+          fi
+          esphome version
+
+      - name: Install Espressif QEMU
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libslirp0 libsdl2-2.0-0 libpixman-1-0 libgcrypt20
+          curl -sSfL -o "$RUNNER_TEMP/qemu.tar.xz" "$QEMU_URL"
+          echo "$QEMU_SHA256  $RUNNER_TEMP/qemu.tar.xz" | sha256sum -c -
+          tar -xf "$RUNNER_TEMP/qemu.tar.xz" -C "$RUNNER_TEMP"
+          # Fail here, naming the library, rather than as six test errors.
+          if ldd "$RUNNER_TEMP/qemu/bin/qemu-system-xtensa" | grep "not found"; then
+            exit 1
+          fi
+          echo "ESP32_QEMU=$RUNNER_TEMP/qemu/bin/qemu-system-xtensa" >> "$GITHUB_ENV"
+
+      - name: Build the QEMU firmware
+        run: esphome compile tests/components/ct002/test.dashboard-qemu.esp32-idf.yaml
+
+      - name: Run the dashboard against the emulated ESP32
+        run: uv run pytest -m esp32_qemu -v -rs
+
   # The add-on image, exercised the way the Supervisor starts it: the app
   # reads its configuration from the add-on options and the Supervisor API,
   # with no config file involved, so nothing but a real container run covers

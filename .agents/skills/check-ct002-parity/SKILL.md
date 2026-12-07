@@ -93,9 +93,15 @@ the ESP32 half sets its limits:
 - The HTTP handler runs on the httpd task, **not** the main loop, so it must
   never walk live state: `dashboard.cpp` builds its document in `loop()` and
   hands writes to it, both across a mutex.
-- The ESP-IDF HTTP shim parses only form-encoded POST bodies, so
-  `handle_control_` reads the JSON body off the raw `httpd_req_t` itself. Keep it
-  that way rather than inventing a second wire format.
+- The ESP-IDF HTTP shim parses only form-encoded POST bodies into params; the
+  page's JSON body arrives one of two ways. Since ESPHome 2026.7 the shim reads
+  it off the socket itself and hands it over through `handleBody()` before
+  `handleRequest()`, so reading the socket again finds nothing (#787). Earlier
+  releases leave it unread, and `handle_control_` reads it off the raw
+  `httpd_req_t`. Keep both paths, and the one JSON wire format across both
+  backends rather than a second encoding for the firmware. What `handleBody()`
+  buffers belongs to the request that delivered it: `handleRequest()` takes it
+  before any refusal can return, and only when complete.
 
 ## Running the suite
 
@@ -103,13 +109,23 @@ the ESP32 half sets its limits:
 uv run pytest tests/components/ct002/
 ```
 
-ESPHome has no web server for the `host` platform, so `dashboard.cpp` compiles
-**only** in the ESP32 matrix. Run that yourself after touching it — don't leave
-it to CI:
+ESPHome has no web server for the `host` platform, so `dashboard.cpp` builds
+**only** for ESP32. Compiling is not enough: #787 compiled everywhere and failed
+every control at runtime when ESPHome changed how its server hands over a POST
+body. `test_dashboard_qemu.py` boots the firmware in Espressif's ESP32 QEMU and
+drives the real HTTP layer (the `ct002-esp32-qemu` CI job, on the latest ESPHome
+and the last one before that change). Run it yourself after touching
+`dashboard.cpp` — don't leave it to CI:
 
 ```bash
-cd tests/components/ct002 && esphome compile test.dashboard.esp32-idf.yaml
+esphome compile tests/components/ct002/test.dashboard-qemu.esp32-idf.yaml
+ESP32_QEMU=/path/to/qemu/bin/qemu-system-xtensa uv run pytest -m esp32_qemu
 ```
+
+QEMU comes from the release the CI job pins (`QEMU_URL`); its binary needs
+`libslirp0`, `libsdl2-2.0-0`, `libpixman-1-0` and `libgcrypt20`, the same
+packages the job installs. Boot to the first test is a few
+seconds.
 
 Everything else about the firmware is covered by `host_status_json_test.cpp` and
 `host_controls_test.cpp` (wire format and write-path bounds),
@@ -121,7 +137,7 @@ test-control channel in `test_hooks.cpp`).
 
 ## Sandbox setup
 
-All three are obtainable — don't report a suite as skipped without trying:
+All of these are obtainable — don't report a suite as skipped without trying:
 
 - **ESPHome CLI** — `uv tool install esphome` (~2 min). Without it
   `test_shared_e2e.py` skips ~40 tests, and those are the ones that actually
@@ -135,7 +151,11 @@ All three are obtainable — don't report a suite as skipped without trying:
         -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=/tmp/googletest
   cmake --build /tmp/ct002_build -j && (cd /tmp/ct002_build && for t in host_*_test; do ./$t; done)
   ```
-- **PlatformIO** overrides `REQUESTS_CA_BUNDLE` with `certifi.where()`, so the
-  proxy CA has to go into *that* bundle:
-  `cat /root/.ccr/ca-bundle.crt >> /root/.platformio/penv/lib/python3.11/site-packages/certifi/cacert.pem`.
-  A config then compiles in ~2.5 min.
+- **PlatformIO** (ESPHome before 2026.7 builds with it) overrides
+  `REQUESTS_CA_BUNDLE` with `certifi.where()`, so the proxy CA has to go into
+  *that* bundle — PlatformIO's own penv and the Python running `esphome` both:
+  `cat /root/.ccr/ca-bundle.crt >> "$(python -c 'import certifi; print(certifi.where())')"`
+  for each. Append unconditionally: the proxy bundle starts with public roots,
+  so a "first line already present?" check wrongly skips it. A config then
+  compiles in ~2.5 min. ESPHome 2026.7+ builds with ESP-IDF directly and needs
+  none of this.

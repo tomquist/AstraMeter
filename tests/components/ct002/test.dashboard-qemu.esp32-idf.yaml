@@ -1,0 +1,36 @@
+# The dashboard's HTTP layer, run for real: tests/components/ct002/
+# test_dashboard_qemu.py boots this firmware in Espressif's ESP32 QEMU and
+# talks to it over the emulated Ethernet card. Also in the compile matrix.
+esphome:
+  name: ct002-dashboard-qemu
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  level: DEBUG
+
+# QEMU's ESP32 has no radio; its OpenCores Ethernet MAC is what it offers.
+ethernet:
+  type: OPENETH
+
+external_components:
+  - source:
+      type: local
+      path: ../../../esphome/components
+    components: [ct002]
+
+sensor:
+  - platform: template
+    id: grid_l1
+    lambda: 'return 0.0f;'
+    update_interval: 1s
+
+ct002:
+  id: ct002_main
+  power_sensor_l1: grid_l1
+  bluetooth: false
+  dashboard:
+    controls: true

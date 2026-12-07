@@ -49,6 +49,7 @@ asyncio_mode = "auto"
 timeout = 90
 markers = [
     "esphome_e2e: cross-backend e2e suite that also drives the compiled ESPHome host binary (run via the ct002-host-e2e CI job; esphome params skip without the CLI)",
+    "esp32_qemu: boots ESP32 firmware in Espressif's QEMU to test the dashboard's HTTP layer (run via the ct002-esp32-qemu CI job; skips without QEMU and the compiled firmware)",
 ]
 
 [tool.ruff]
