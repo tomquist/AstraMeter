@@ -93,9 +93,15 @@ the ESP32 half sets its limits:
 - The HTTP handler runs on the httpd task, **not** the main loop, so it must
   never walk live state: `dashboard.cpp` builds its document in `loop()` and
   hands writes to it, both across a mutex.
-- The ESP-IDF HTTP shim parses only form-encoded POST bodies, so
-  `handle_control_` reads the JSON body off the raw `httpd_req_t` itself. Keep it
-  that way rather than inventing a second wire format.
+- The ESP-IDF HTTP shim parses only form-encoded POST bodies into params; the
+  page's JSON body arrives one of two ways. Since ESPHome 2026.7 the shim reads
+  it off the socket itself and hands it over through `handleBody()` before
+  `handleRequest()`, so reading the socket again finds nothing (#787). Earlier
+  releases leave it unread, and `handle_control_` reads it off the raw
+  `httpd_req_t`. Keep both paths, and the one JSON wire format across both
+  backends rather than a second encoding for the firmware. What `handleBody()`
+  buffers belongs to the request that delivered it: `handleRequest()` takes it
+  before any refusal can return, and only when complete.
 
 ## Running the suite
 
