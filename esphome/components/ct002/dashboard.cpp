@@ -187,6 +187,17 @@ bool DashboardComponent::canHandle(AsyncWebServerRequest *request) const {
 }
 
 void DashboardComponent::handleRequest(AsyncWebServerRequest *request) {
+  // Take what handleBody() buffered before anything can return early. Those
+  // bytes belong to this request alone: left behind by a refusal below, they
+  // would answer for a later POST the server hands nothing over for (a form
+  // body, which it drains itself) whose length happened to match. Only a
+  // complete body counts — a receive that failed partway never reaches
+  // handleRequest, and its remains are not this request's either.
+  std::string delivered;
+  if (this->body_.size() == this->body_total_) delivered = std::move(this->body_);
+  this->body_.clear();
+  this->body_total_ = 0;
+
   // Refuse a name that another site could have pointed at this device.
   //
   // Checked before anything is served, not only on the write path: rebinding
@@ -206,7 +217,7 @@ void DashboardComponent::handleRequest(AsyncWebServerRequest *request) {
   char buffer[AsyncWebServerRequest::URL_BUF_SIZE];
   const std::string_view rest = request_url(request, buffer).substr(this->path_.size());
   if (rest == "/api/control/consumer" || rest == "/api/control/device") {
-    this->handle_control_(request, rest == "/api/control/device");
+    this->handle_control_(request, rest == "/api/control/device", std::move(delivered));
     return;
   }
   if (rest == "/api/status") {
@@ -228,7 +239,11 @@ void DashboardComponent::handleBody(AsyncWebServerRequest *request, uint8_t *dat
   // Runs for every POST canHandle() claims, before any of handleRequest's
   // checks, so it keeps no more than a control could be: a longer body is
   // refused there by its Content-Length, and never needed storing.
-  if (index == 0) this->body_.clear();
+  if (index == 0) {
+    this->body_.clear();
+    this->body_total_ = total;
+  }
+  // Left short of body_total_, which handleRequest reads as incomplete.
   if (total > MAX_CONTROL_BODY || this->body_.size() + len > MAX_CONTROL_BODY) return;
   this->body_.append(reinterpret_cast<const char *>(data), len);
 }
@@ -272,7 +287,8 @@ void DashboardComponent::handle_status_(AsyncWebServerRequest *request) {
   request->send(200, "application/json", body.c_str());
 }
 
-void DashboardComponent::handle_control_(AsyncWebServerRequest *request, bool device_wide) {
+void DashboardComponent::handle_control_(AsyncWebServerRequest *request, bool device_wide,
+                                         std::string body) {
   if (!this->controls_) {
     send_json(request, 403,
               "{\"error\":\"Controls are off. Set `controls: true` on this device's "
@@ -314,9 +330,6 @@ void DashboardComponent::handle_control_(AsyncWebServerRequest *request, bool de
   // body every release has already drained the socket.
   httpd_req_t *raw = *request;
   const size_t length = raw->content_len;
-  // Taken unconditionally, so nothing a request delivered outlives it.
-  std::string body = std::move(this->body_);
-  this->body_.clear();
   if (length == 0 || length > MAX_CONTROL_BODY) {
     send_json(request, 400, "{\"error\":\"Invalid request: bad body length\"}");
     return;

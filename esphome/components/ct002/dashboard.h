@@ -101,7 +101,9 @@ class DashboardComponent : public Component, public AsyncWebHandler {
 
   void handle_page_(AsyncWebServerRequest *request);
   void handle_status_(AsyncWebServerRequest *request);
-  void handle_control_(AsyncWebServerRequest *request, bool device_wide);
+  /// *body* is what handleBody() delivered for this request, empty when the
+  /// server left it on the socket.
+  void handle_control_(AsyncWebServerRequest *request, bool device_wide, std::string body);
   /// Rebuild the cached document. Main loop only — it walks live state.
   void rebuild_();
   /// Hand *write* to the main loop and wait for it. False = the loop never
@@ -118,8 +120,10 @@ class DashboardComponent : public Component, public AsyncWebHandler {
   bool controls_{false};
   std::vector<std::string> allowed_hosts_;
   /// The POST body handleBody was given, for the handleRequest that follows
-  /// it. httpd task only — it serves one request at a time.
+  /// it, and the length the request declared — short of it means incomplete.
+  /// httpd task only — it serves one request at a time.
   std::string body_;
+  size_t body_total_{0};
 
   // Handover between the httpd task and the main loop. `document_` and the
   // write slot are only ever touched under `lock_`; `refresh_requested_` is a

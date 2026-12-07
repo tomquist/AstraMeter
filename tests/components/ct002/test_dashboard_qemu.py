@@ -204,3 +204,29 @@ def test_malformed_json_is_refused(device: str) -> None:
     status, reply = _request(device, "/api/control/device", b"{not json")
     assert status == 400, reply
     assert _control(device)["active_control"] is True
+
+
+def test_refused_body_never_reaches_a_later_request(device: str) -> None:
+    """Bytes the server buffered for one request must not answer for the next.
+
+    The first POST is refused (415) after the server has already handed its
+    body over. The second carries a form-encoded media type inside a parameter,
+    so the server drains it as a form and hands nothing over, while the
+    dashboard still parses the essence as JSON. With the same length, a body
+    left over from the first would be taken as the second's and switch active
+    control off; the second's own body would turn it on.
+    """
+    stale = json.dumps({"field": "active_control", "value": False}).encode()
+    own = json.dumps({"field": "active_control", "value": True}).encode()
+    own = own.ljust(len(stale))
+    assert len(own) == len(stale)
+
+    status, _ = _request(device, "/api/control/device", stale, "text/plain")
+    assert status == 415
+    _request(
+        device,
+        "/api/control/device",
+        own,
+        "application/json; x=application/x-www-form-urlencoded",
+    )
+    assert _control(device)["active_control"] is True
