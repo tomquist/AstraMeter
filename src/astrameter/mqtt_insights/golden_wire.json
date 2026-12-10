@@ -146,7 +146,7 @@
             "state_class": "measurement",
             "unit_of_measurement": "%",
             "state_topic": "am/ct002/dev1/status",
-            "value_template": "{{ value_json.control_quality_score if value_json.control_quality_score is not none else 'unknown' }}",
+            "value_template": "{{ value_json.control_quality_score }}",
             "entity_category": "diagnostic"
           },
           "control_quality_error": {
@@ -157,7 +157,7 @@
             "state_class": "measurement",
             "unit_of_measurement": "W",
             "state_topic": "am/ct002/dev1/status",
-            "value_template": "{{ value_json.control_quality_error_w if value_json.control_quality_error_w is not none else 'unknown' }}",
+            "value_template": "{{ value_json.control_quality_error_w }}",
             "entity_category": "diagnostic"
           },
           "control_quality_in_band": {
@@ -167,7 +167,7 @@
             "state_class": "measurement",
             "unit_of_measurement": "%",
             "state_topic": "am/ct002/dev1/status",
-            "value_template": "{{ value_json.control_quality_in_band_pct if value_json.control_quality_in_band_pct is not none else 'unknown' }}",
+            "value_template": "{{ value_json.control_quality_in_band_pct }}",
             "entity_category": "diagnostic"
           },
           "control_quality_crossings": {
@@ -177,7 +177,7 @@
             "state_class": "measurement",
             "unit_of_measurement": "/min",
             "state_topic": "am/ct002/dev1/status",
-            "value_template": "{{ value_json.control_quality_crossings_per_min if value_json.control_quality_crossings_per_min is not none else 'unknown' }}",
+            "value_template": "{{ value_json.control_quality_crossings_per_min }}",
             "entity_category": "diagnostic"
           }
         },
@@ -279,7 +279,7 @@
             "state_class": "measurement",
             "unit_of_measurement": "%",
             "state_topic": "am/ct002/dev1/status",
-            "value_template": "{{ value_json.control_quality_score if value_json.control_quality_score is not none else 'unknown' }}",
+            "value_template": "{{ value_json.control_quality_score }}",
             "entity_category": "diagnostic"
           },
           "control_quality_error": {
@@ -290,7 +290,7 @@
             "state_class": "measurement",
             "unit_of_measurement": "W",
             "state_topic": "am/ct002/dev1/status",
-            "value_template": "{{ value_json.control_quality_error_w if value_json.control_quality_error_w is not none else 'unknown' }}",
+            "value_template": "{{ value_json.control_quality_error_w }}",
             "entity_category": "diagnostic"
           },
           "control_quality_in_band": {
@@ -300,7 +300,7 @@
             "state_class": "measurement",
             "unit_of_measurement": "%",
             "state_topic": "am/ct002/dev1/status",
-            "value_template": "{{ value_json.control_quality_in_band_pct if value_json.control_quality_in_band_pct is not none else 'unknown' }}",
+            "value_template": "{{ value_json.control_quality_in_band_pct }}",
             "entity_category": "diagnostic"
           },
           "control_quality_crossings": {
@@ -310,7 +310,7 @@
             "state_class": "measurement",
             "unit_of_measurement": "/min",
             "state_topic": "am/ct002/dev1/status",
-            "value_template": "{{ value_json.control_quality_crossings_per_min if value_json.control_quality_crossings_per_min is not none else 'unknown' }}",
+            "value_template": "{{ value_json.control_quality_crossings_per_min }}",
             "entity_category": "diagnostic"
           },
           "force_rotation": {

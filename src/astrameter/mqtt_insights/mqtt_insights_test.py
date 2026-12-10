@@ -314,14 +314,12 @@ def test_ct002_device_discovery_structure() -> None:
         assert evidence["platform"] == "sensor"
         assert evidence["state_class"] == "measurement"
         assert evidence["entity_category"] == "diagnostic"
-        # Same absence rule as the score — never the string "None".
-        assert "is not none" in evidence["value_template"]
-        assert "'unknown'" in evidence["value_template"]
-    # The score is null until the loop has been observed; the template has to
-    # turn that into HA's "unknown" rather than the string "None", or a
-    # "score below X" automation fires on an absent reading.
-    assert "control_quality_score is not none" in score["value_template"]
-    assert "'unknown'" in score["value_template"]
+        # Same absence rule as the score.
+        assert "'unknown'" not in evidence["value_template"]
+    # The score is null until the loop has been observed. HA's MQTT sensor
+    # takes the rendered "None" as unknown, but rejects the string 'unknown'
+    # from a numeric sensor.
+    assert score["value_template"] == "{{ value_json.control_quality_score }}"
 
     # Force rotation button
     btn = comps["force_rotation"]
