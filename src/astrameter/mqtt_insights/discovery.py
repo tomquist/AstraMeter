@@ -41,16 +41,6 @@ def _origin() -> dict:
     }
 
 
-def _absent_as_unknown(key: str) -> str:
-    """Value template mapping a JSON ``null`` onto Home Assistant's "unknown".
-
-    A control-quality figure is null until there is something to report. A
-    plain ``value_json.<key>`` renders that as the string "None", which HA
-    stores as a state and any "below X" automation then fires on.
-    """
-    return f"{{{{ value_json.{key} if value_json.{key} is not none else 'unknown' }}}}"
-
-
 def _availability(topic: str) -> dict:
     return {
         "topic": topic,
@@ -626,15 +616,14 @@ def build_ct002_device_discovery(
             category="diagnostic",
         ),
         # The score is null while the loop has nothing to be scored on
-        # (idle / warming up). Mapping that to HA's "unknown" keeps a
-        # "score below X" automation from firing on an absent reading —
-        # a plain `value_json.…` would render the string "None".
+        # (idle / warming up). It renders as "None", which HA's MQTT sensor
+        # stores as "unknown"; a literal 'unknown' is rejected as non-numeric.
         "control_quality_score": sensor(
             "control_quality_score",
             "Control Quality Score",
             state_class="measurement",
             unit="%",
-            template=_absent_as_unknown("control_quality_score"),
+            template="{{ value_json.control_quality_score }}",
             category="diagnostic",
         ),
         # The evidence behind the verdict. It names no cause on purpose, so
@@ -647,7 +636,7 @@ def build_ct002_device_discovery(
             device_class="power",
             state_class="measurement",
             unit="W",
-            template=_absent_as_unknown("control_quality_error_w"),
+            template="{{ value_json.control_quality_error_w }}",
             category="diagnostic",
         ),
         "control_quality_in_band": sensor(
@@ -655,7 +644,7 @@ def build_ct002_device_discovery(
             "Control Quality Time In Band",
             state_class="measurement",
             unit="%",
-            template=_absent_as_unknown("control_quality_in_band_pct"),
+            template="{{ value_json.control_quality_in_band_pct }}",
             category="diagnostic",
         ),
         "control_quality_crossings": sensor(
@@ -663,7 +652,7 @@ def build_ct002_device_discovery(
             "Control Quality Zero Crossings",
             state_class="measurement",
             unit="/min",
-            template=_absent_as_unknown("control_quality_crossings_per_min"),
+            template="{{ value_json.control_quality_crossings_per_min }}",
             category="diagnostic",
         ),
     }

@@ -14,6 +14,8 @@
 
 - **Fixed** the dashboard on an ESP32 refusing every control with "Invalid request: body not received" on ESPHome 2026.7 and later ([#787](https://github.com/tomquist/astrameter/issues/787), [#788](https://github.com/tomquist/astrameter/pull/788)).
 
+- **Fixed** Home Assistant logging a `ValueError` for the control quality sensors while they have no value yet, e.g. during warmup; they now show as unknown ([#779](https://github.com/tomquist/astrameter/issues/779)).
+
 
 ## 2.5.0
 
